@@ -1,4 +1,4 @@
-notion-client==2.2.1
 requests
-PyMuPDF
+pypdfium2
+pillow
 python-dotenv

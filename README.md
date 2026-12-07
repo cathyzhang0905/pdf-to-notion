@@ -9,7 +9,9 @@ Also works as a **Claude Code skill** — just copy `SKILL.md` and Claude will h
 - 📄 Converts every PDF page to a high-quality image
 - 🖼️ Inserts pages as image blocks in Notion (scroll like a slideshow)
 - 🎨 Auto-generates a unique cover photo (Unsplash) and icon (DiceBear) per document
-- 🏷️ Sets title, status, and tags in your Notion database
+- 🗂️ Works with **any** Notion database (title property detected automatically) or a plain parent page
+- 🏷️ Sets Status and Tags when your database has them
+- 💬 Plain-language error messages (e.g. "share the database with your integration")
 - 🔐 All API keys loaded from `.env` — nothing hardcoded
 
 ## Quick Start
@@ -30,9 +32,12 @@ Edit `.env` and fill in your keys:
 
 | Variable | Required | Where to get it |
 |---|---|---|
-| `NOTION_TOKEN` | ✅ | notion.so → Settings → Connections → Create integration |
-| `NOTION_DATABASE_ID` | ✅ | Your database URL: `notion.so/{DATABASE_ID}` |
+| `NOTION_TOKEN` | ✅ | notion.so/profile/integrations → New integration |
+| `NOTION_DATABASE_ID` | one of these two | Database ID or the full database link |
+| `NOTION_PARENT_PAGE_ID` | one of these two | Page ID or the full page link |
 | `UNSPLASH_ACCESS_KEY` | Optional | [unsplash.com/developers](https://unsplash.com/developers) — for cover images |
+
+Then open your database (or page) in Notion → **•••** → **Connections** → add your integration.
 
 ### 3. Run
 
@@ -51,8 +56,11 @@ python3 notion_pdf_import.py "/path/to/file.pdf" [options]
 | Option | Default | Description |
 |---|---|---|
 | `--title` | filename | Override the Notion page title |
-| `--status` | `Want to Read` | `Want to Read` / `Reading` / `Done` |
-| `--tags` | — | Comma-separated tags, e.g. `AI,Research` |
+| `--status` | — | Sets the database's `Status` property, if it has one |
+| `--tags` | — | Comma-separated tags for a multi-select `Tags` property, if it has one |
+| `--dpi` | `150` | Lower it (e.g. `100`) for very long PDFs |
+| `--no-cover` / `--no-icon` | — | Skip the cover photo / icon |
+| `--dry-run` | — | Only convert the PDF and report; nothing is sent to Notion |
 
 **Example:**
 ```bash
@@ -67,7 +75,8 @@ python3 notion_pdf_import.py "~/Downloads/report.pdf" \
 If you use [Claude Code](https://claude.ai/code), you can install this as a skill so Claude handles it conversationally:
 
 ```bash
-cp SKILL.md ~/.claude/skills/notion-pdf.md
+mkdir -p ~/.claude/skills/notion-pdf-slideshow
+cp SKILL.md notion_pdf_import.py ~/.claude/skills/notion-pdf-slideshow/
 ```
 
 Then just tell Claude:
@@ -79,8 +88,8 @@ Claude will ask for the file path and run the script automatically.
 
 ```
 PDF file
-  └─ PyMuPDF → JPEG images (150 DPI)
-       └─ Notion file upload API → hosted image URLs
+  └─ pypdfium2 → JPEG images (150 DPI)
+       └─ Notion file upload API → stored in your own workspace
             └─ Notion API → image blocks in new page
                               + Unsplash cover photo
                               + DiceBear icon
