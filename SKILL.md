@@ -60,6 +60,8 @@ print, echo or log it.
    | `NOTION_PARENT_PAGE_ID` | use instead of the line above to save under a plain page |
    | `UNSPLASH_ACCESS_KEY` | optional; photo covers instead of first-slide covers |
 
+   A page link works where a database link is expected: if that page holds exactly one
+   database, PDFs go into that database; if it holds none, each PDF becomes a sub-page.
    Set only one of the two destination lines. Environment variables with the same names win
    over this file; a `.env` file next to the script is read last. A `.env` in the current
    working folder is never read, because it may belong to another project.

@@ -267,31 +267,61 @@ def page_target(api, page_id):
             "parent": {"page_id": page_id}, "props": None}
 
 
+def databases_on_page(api, page_id):
+    """Databases that sit inside a page (people often copy the page's link, not the database's)."""
+    try:
+        kids = api.call("GET", f"/blocks/{page_id}/children?page_size=100", "Looking at the page")
+    except NotionError:
+        return []
+    return [b for b in kids.get("results", []) if b.get("type") == "child_database"]
+
+
+def open_link(api, target_id):
+    """A link may point to a database, to a page that holds one database, or to a plain page."""
+    try:
+        db = api.call("GET", f"/databases/{target_id}", "Opening the destination")
+    except NotionError as e:
+        if e.status not in (400, 404):
+            raise
+        try:
+            page = page_target(api, target_id)
+        except NotionError as e2:
+            if e2.status not in (400, 404):
+                raise
+            raise NotionError("Notion can't open this link as a database or as a page (HTTP 404).\n   "
+                              + HINTS[404], 404)
+        inside = databases_on_page(api, target_id)
+        if len(inside) == 1:
+            try:
+                target = database_target(api, inside[0]["id"])
+                target["notes"].append(f"The link is the page \"{page['name']}\"; saving into the "
+                                       "database on that page.")
+                return target
+            except NotionError:
+                pass   # a linked view can't be written to: fall back to the page itself
+        if len(inside) > 1:
+            names = ", ".join(f"\"{b['child_database'].get('title', '')}\"" for b in inside)
+            raise NotionError(f"The page \"{page['name']}\" holds several databases ({names}). Open the "
+                              "one you want as a full page and use its link.")
+        page["notes"].append("The link is a page, not a database: each PDF becomes a sub-page of it, "
+                             "and Status, Tags and other properties don't apply.")
+        return page
+    return database_target(api, target_id, db)
+
+
 def find_target(api, to):
-    """--to wins; otherwise the saved default. A link may point to a database or a page."""
+    """--to wins; otherwise the saved default."""
     if to:
         target_id = parse_notion_id(to)
         if not target_id:
             raise NotionError(f"Can't find a Notion ID in --to '{to}'. Paste the page or database link.")
-        try:
-            db = api.call("GET", f"/databases/{target_id}", "Opening the destination")
-        except NotionError as e:
-            if e.status not in (400, 404):
-                raise
-            try:
-                return page_target(api, target_id)
-            except NotionError as e2:
-                if e2.status not in (400, 404):
-                    raise
-                raise NotionError("Notion can't open this link as a database or as a page.\n   "
-                                  + HINTS[404], 404)
-        return database_target(api, target_id, db)
+        return open_link(api, target_id)
     if os.environ.get("NOTION_DATABASE_ID"):
         db_id = parse_notion_id(os.environ["NOTION_DATABASE_ID"])
         if not db_id:
             raise NotionError("NOTION_DATABASE_ID isn't a Notion link or ID. Paste the database link.")
-        return database_target(api, db_id)
-    if os.environ.get("NOTION_PARENT_PAGE_ID"):
+        return open_link(api, db_id)
+    if os.environ.get("NOTION_PARENT_PAGE_ID"):   # explicit: always the page itself
         page_id = parse_notion_id(os.environ["NOTION_PARENT_PAGE_ID"])
         if not page_id:
             raise NotionError("NOTION_PARENT_PAGE_ID isn't a Notion link or ID. Paste the page link.")
@@ -330,7 +360,7 @@ def build_properties(target, title, wanted):
     title_value = {"title": [text_obj(c) for c in chunk_text(title)[:1]]}
     if props is None:
         if wanted:
-            notes.append("Saving under a page (not a database), so properties are skipped.")
+            notes.append("Saving under a page (not a database), so Status, Tags and --set were skipped.")
         return {"title": title_value}, notes
     by_lower = {name.lower(): name for name in props}
     out = {next(n for n, p in props.items() if p.get("type") == "title"): title_value}

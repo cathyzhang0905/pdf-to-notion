@@ -43,7 +43,7 @@ cp .env.example .env
 | `NOTION_PARENT_PAGE_ID` | one of these two | Link or ID of a page |
 | `UNSPLASH_ACCESS_KEY` | optional | For photo covers ([unsplash.com/developers](https://unsplash.com/developers)) |
 
-Set only one of the two destination lines. Settings are read from environment variables first, then `~/.config/pdf-to-notion/config.env` (handy when you run the tool from anywhere), then the `.env` file next to the script. A `.env` in whatever folder you happen to be in is never read, so another project's settings can't send your PDF to the wrong workspace.
+Set only one of the two destination lines. Copied the link of the page your database sits on, instead of the database itself? That works too: if the page holds exactly one database, PDFs go into it; if it holds none, each PDF becomes a sub-page. Settings are read from environment variables first, then `~/.config/pdf-to-notion/config.env` (handy when you run the tool from anywhere), then the `.env` file next to the script. A `.env` in whatever folder you happen to be in is never read, so another project's settings can't send your PDF to the wrong workspace.
 
 ### 3. Check, then import
 
