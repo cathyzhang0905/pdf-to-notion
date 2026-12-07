@@ -89,11 +89,18 @@ Properties your database doesn't have are skipped with a warning; the import sti
 
 ## Use it as an agent skill
 
-Copy the skill into your agent's skills folder. For Claude Code:
+Install it with one command (works for Claude Code, Codex, Cursor and other agents):
 
 ```bash
+npx skills add cathyzhang0905/pdf-to-notion
+```
+
+Or copy it by hand. For Claude Code:
+
+```bash
+git clone https://github.com/cathyzhang0905/pdf-to-notion.git
 mkdir -p ~/.claude/skills/pdf-to-notion
-cp SKILL.md notion_pdf_import.py ~/.claude/skills/pdf-to-notion/
+cp pdf-to-notion/SKILL.md pdf-to-notion/notion_pdf_import.py pdf-to-notion/requirements.txt ~/.claude/skills/pdf-to-notion/
 ```
 
 Then just say:
