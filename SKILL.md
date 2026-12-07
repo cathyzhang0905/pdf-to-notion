@@ -1,5 +1,5 @@
 ---
-name: notion-pdf-slideshow
+name: pdf-to-notion
 description: Import a PDF into Notion as a slideshow-style page, one full-width image per PDF page. Use when the user wants to save, import, upload or add a PDF (report, paper, slide deck, e-book) to Notion, a Notion database, or their Notion reading list.
 summary: Turn any PDF into a scrollable, slide-by-slide Notion page in one step. Works with any Notion database or page.
 version: 2.0.0
@@ -11,7 +11,7 @@ use_cases:
   - Archive PDFs from Downloads into a Notion knowledge base in one command
 ---
 
-# notion-pdf-slideshow
+# pdf-to-notion
 
 Imports a PDF into Notion. Every PDF page is rendered as an image and added as a
 full-width image block, so the Notion page reads like a slideshow. Pages are

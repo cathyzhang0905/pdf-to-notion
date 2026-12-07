@@ -1,4 +1,4 @@
-# notion-pdf
+# pdf-to-notion
 
 A standalone Python tool to import PDFs into Notion as **PPT-style slideshows**. Each page becomes a full-width image block you can scroll through like a presentation.
 
@@ -75,8 +75,8 @@ python3 notion_pdf_import.py "~/Downloads/report.pdf" \
 If you use [Claude Code](https://claude.ai/code), you can install this as a skill so Claude handles it conversationally:
 
 ```bash
-mkdir -p ~/.claude/skills/notion-pdf-slideshow
-cp SKILL.md notion_pdf_import.py ~/.claude/skills/notion-pdf-slideshow/
+mkdir -p ~/.claude/skills/pdf-to-notion
+cp SKILL.md notion_pdf_import.py ~/.claude/skills/pdf-to-notion/
 ```
 
 Then just tell Claude:
