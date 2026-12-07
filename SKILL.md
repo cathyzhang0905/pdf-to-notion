@@ -1,91 +1,140 @@
 ---
 name: pdf-to-notion
-description: Import a PDF into Notion as a slideshow-style page, one full-width image per PDF page. Use when the user wants to save, import, upload or add a PDF (report, paper, slide deck, e-book) to Notion, a Notion database, or their Notion reading list.
-summary: Turn any PDF into a scrollable, slide-by-slide Notion page in one step. Works with any Notion database or page.
-version: 2.0.0
+description: Import PDFs into Notion as slideshow-style pages, one full-width image per PDF page, with the PDF's text kept searchable. Use when the user wants to save, import, upload, add or archive a PDF (slide deck, pitch deck, paper, report, e-book, a whole folder of PDFs) into Notion, a Notion database, or their Notion reading list or knowledge base.
+summary: Turn any PDF into a Notion page you scroll like a slide deck. Works with any database, keeps the text searchable, sets status and tags, handles whole folders.
+version: 2.1.0
 tags: [notion, pdf, productivity, knowledge-management, slides]
-keywords: [notion, pdf to notion, import pdf, slideshow, reading list, second brain]
+keywords: [notion, pdf to notion, import pdf, slide deck, pitch deck, reading list, second brain, research papers]
 use_cases:
-  - Save a slide deck or pitch deck to Notion so every slide is visible without downloading
-  - Keep research papers and reports in a Notion reading list with status and tags
-  - Archive PDFs from Downloads into a Notion knowledge base in one command
+  - Save a slide deck or pitch deck to Notion so every slide is visible without opening a file
+  - Build a reading list of papers and reports with status and tags, searchable by their content
+  - Import a whole folder of PDFs into a Notion knowledge base in one go
 ---
 
 # pdf-to-notion
 
-Imports a PDF into Notion. Every PDF page is rendered as an image and added as a
-full-width image block, so the Notion page reads like a slideshow. Pages are
-stored in Notion itself (Notion's file upload API), not on a third-party host.
+Notion shows an uploaded PDF as a small embedded viewer you have to click into.
+This skill imports the PDF so that **every page is a full-width image** on a Notion
+page. You scroll through it like a slide deck, and it looks right in gallery views.
 
-## What it does
+## What the user gets
 
-1. Renders each PDF page to a JPEG (150 DPI by default; large PDFs shrink a lot).
-2. Uploads each image to the user's own Notion workspace.
-3. Creates a new page in the user's Notion database (any database: its title
-   property is detected automatically) or under a parent page.
-4. Sets Status and Tags only if the database has properties with those names.
-5. Adds a unique icon (DiceBear) and, if an Unsplash key is set, a cover photo.
+- One Notion page per PDF, one image per PDF page, in order.
+- The PDF's text in a collapsed toggle at the bottom, so Notion search finds the page by its content.
+- Works with **any** database: the title property is detected, and Status, Tags and other
+  simple properties are filled only if the database has them. A plain page works as a destination too.
+- Landscape PDFs (decks) get their first slide as the page cover and a 📊 icon; portrait PDFs get 📄.
+- Whole folders, page ranges, password-protected PDFs, and optionally the original file attached.
+- Images are stored in the user's own Notion workspace. No third-party image host.
 
-## Setup (first run only)
+## Setup (once)
 
-1. Install dependencies if missing:
+Do these with the user. Never ask the user to paste the token into the chat, and never
+print, echo or log it.
+
+1. **Install the dependencies** if they are missing:
    ```bash
-   pip install requests pypdfium2 pillow
+   python3 -m pip install requests pypdfium2 pillow
    ```
-   (`python-dotenv` is optional; with it, a `.env` file in the current folder is read.)
+   Use the same `python3` to install and to run the script.
+2. **Create a Notion integration.** The user opens notion.so/profile/integrations →
+   **New integration** → gives it a name → copies the **Internal Integration Secret**.
+3. **Share the destination with it.** In Notion, the user opens the database (or page)
+   that should receive PDFs → **•••** (top right) → **Connections** → adds the integration.
+4. **Save the settings.** Create the settings file, then have the user open it and paste
+   the secret and the destination link themselves:
+   ```bash
+   mkdir -p ~/.config/pdf-to-notion
+   [ -f ~/.config/pdf-to-notion/config.env ] || printf 'NOTION_TOKEN=\nNOTION_DATABASE_ID=\n' > ~/.config/pdf-to-notion/config.env
+   chmod 600 ~/.config/pdf-to-notion/config.env
+   ```
+   On Windows (PowerShell), create the same file like this:
+   ```powershell
+   New-Item -ItemType Directory -Force "$HOME\.config\pdf-to-notion" | Out-Null
+   if (!(Test-Path "$HOME\.config\pdf-to-notion\config.env")) { Set-Content -Encoding utf8 "$HOME\.config\pdf-to-notion\config.env" "NOTION_TOKEN=`nNOTION_DATABASE_ID=" }
+   ```
+   | Setting | Value |
+   |---|---|
+   | `NOTION_TOKEN` | the integration secret (required) |
+   | `NOTION_DATABASE_ID` | link or ID of the default database |
+   | `NOTION_PARENT_PAGE_ID` | use instead of the line above to save under a plain page |
+   | `UNSPLASH_ACCESS_KEY` | optional; photo covers instead of first-slide covers |
 
-2. The user needs a Notion integration token:
-   notion.so/profile/integrations → **New integration** → copy the **Internal Integration Secret**.
+   Set only one of the two destination lines. Environment variables with the same names win
+   over this file; a `.env` file next to the script is read last. A `.env` in the current
+   working folder is never read, because it may belong to another project.
+5. **Check it:**
+   ```bash
+   python3 notion_pdf_import.py --check
+   ```
+   This confirms the token, shows the workspace and destination, and lists the properties
+   that can be filled. It only reads; if the first import then fails with HTTP 403, the
+   integration is missing the "Insert content" capability. Fix whatever it reports before importing.
 
-3. The user must share the target with the integration: open the database or page
-   in Notion → **•••** → **Connections** → add the integration.
-
-4. Set these environment variables (or put them in a `.env` file):
-
-   | Variable | Required | Value |
-   |---|---|---|
-   | `NOTION_TOKEN` | yes | the integration secret |
-   | `NOTION_DATABASE_ID` | one of these two | database ID or full database link |
-   | `NOTION_PARENT_PAGE_ID` | one of these two | page ID or full page link |
-   | `UNSPLASH_ACCESS_KEY` | no | for cover photos |
-
-Ask the user to set the token themselves. Never print, log, or echo the token.
-
-## Usage
+## Importing
 
 ```bash
 python3 notion_pdf_import.py "/path/to/file.pdf"
 ```
 
-Options:
-
 | Option | What it does |
 |---|---|
-| `--title "Q1 Report"` | Page title (default: file name) |
-| `--status "Reading"` | Sets the database's `Status` property, if it has one |
-| `--tags "AI,Research"` | Sets the database's multi-select `Tags` property, if it has one |
-| `--dpi 100` | Lower resolution for very long PDFs or small Notion upload limits |
-| `--no-cover` / `--no-icon` | Skip the cover photo / icon |
-| `--dry-run` | Only convert the PDF and report page count; nothing is sent |
+| `--to "<Notion link>"` | Save into this database or page instead of the default |
+| `--title "Q1 Report"` | Page title (default: the file name). Single PDF only |
+| `--status "Reading"` | Fills the database's `Status` property |
+| `--tags "AI,Research"` | Fills the database's `Tags` property |
+| `--set "Name=Value"` | Fills any other property (select, multi-select, status, text, URL, number, checkbox, date). Repeatable |
+| `--pages 1-10,15` | Import only these pages |
+| `--attach-pdf` | Also attach the original PDF file at the top of the page |
+| `--password "..."` | Open a password-protected PDF |
+| `--no-text` | Leave out the searchable text section |
+| `--cover first-page\|unsplash\|none` | Override the automatic cover |
+| `--icon 🎯` | Any emoji, `avatar` (generated avatar) or `none` |
+| `--dpi 100` | Lower resolution for smaller images (default 150, allowed 36–600) |
+| `--dry-run` | Convert only and report; nothing is sent to Notion. Not with `--check` |
 
-Example:
+Several files or a folder work too: `python3 notion_pdf_import.py ~/Downloads/papers/`
+
+Examples:
 
 ```bash
-python3 notion_pdf_import.py "~/Downloads/report.pdf" --title "Q1 Report" --status "Reading" --tags "Research"
+python3 notion_pdf_import.py "~/Downloads/pitch-deck.pdf" --title "Acme pitch deck" --status "Reading" --tags "Fundraising"
+python3 notion_pdf_import.py "paper.pdf" --to "https://www.notion.so/..." --set "Source Type=Paper" --attach-pdf
 ```
 
-The script prints the new Notion page link at the end; give it to the user.
+## How to use it well
+
+- If the user names a destination ("put it in my Research database"), ask for that
+  database's link and pass it with `--to`. Otherwise use the saved default.
+- Before the first import, or when unsure which properties exist, run `--check` and use
+  the property names and status options it lists.
+- A property the database doesn't have is skipped with a warning; the import still succeeds.
+  Tell the user what was skipped.
+- The script prints which workspace and destination it is saving to. If that isn't what
+  the user meant, stop and fix the settings.
+- When it finishes, give the user the Notion link the script prints.
+- For a long PDF (100+ pages), tell the user it takes a few minutes: every page is uploaded.
 
 ## When something goes wrong
 
-The script explains Notion errors in plain words. Most common:
+The script explains errors in plain words. The common ones:
 
-- **404 / 403**: the database or page was not shared with the integration (Setup step 3).
-- **401**: the token is wrong or revoked; make a new one.
-- **413**: an image is over the user's Notion upload limit; retry with `--dpi 100`.
+| Message | Fix |
+|---|---|
+| HTTP 404 "can't see this page/database" | The destination isn't shared with the integration (Setup step 3) |
+| HTTP 401 | The token is wrong or was revoked; create a new one |
+| HTTP 403 | The integration lacks insert-content permission; edit its capabilities |
+| "password-protected" | Run again with `--password` |
+| "no text layer" | A scanned PDF: pages import fine, but there is no text to search |
+| "It may still have gone through" | The connection broke while Notion was answering. Look in Notion before importing again, so you don't get the page twice |
+| "The Notion page exists but is incomplete" | The message includes the page link. Delete that page in Notion, then import again |
+
+Large pages are shrunk automatically to fit the workspace's upload limit (5 MB per file on
+free Notion plans).
 
 ## Privacy
 
-The PDF is processed on the user's machine. Images go only to the user's own
-Notion workspace. The title is used to pick an icon (api.dicebear.com) and,
-if enabled, a cover photo (api.unsplash.com). Nothing else leaves the machine.
+The PDF is converted on the user's machine. Page images and text go only to the user's own
+Notion workspace through Notion's official API. No other service is contacted, unless the user
+opts in to Unsplash covers (`UNSPLASH_ACCESS_KEY`, sends a generic photo search phrase) or
+`--icon avatar` (sends a hash derived from the title). Neither receives the title or any PDF content.
